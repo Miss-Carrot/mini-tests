@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Getting away with it (3)</title>
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #3730a3;
+            --success: #10b981;
+            --error: #ef4444;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #e0e7ff 0%, #f0f9ff 50%, #ecfdf5 100%);
+            min-height: 100vh;
+            color: var(--text);
+            line-height: 1.5;
+            padding: 20px;
+        }
+        .container { max-width: 860px; margin: 0 auto; }
+        header {
+            text-align: center; margin-bottom: 24px; padding: 20px;
+            background: var(--card); border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(79, 70, 229, 0.12);
+        }
+        h1 { font-size: 1.8rem; color: var(--primary-dark); margin-bottom: 8px; }
+        .timer-bar {
+            display: flex; align-items: center; justify-content: center; gap: 16px;
+            margin-top: 16px; padding: 12px 20px;
+            background: linear-gradient(90deg, #4f46e5, #7c3aed);
+            border-radius: 12px; color: white; font-weight: 600; font-size: 1.25rem;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        .timer-bar.warning { background: linear-gradient(90deg, #f59e0b, #ef4444); animation: pulse 1s infinite; }
+        .timer-bar.expired { background: linear-gradient(90deg, #64748b, #475569); animation: none; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.85; } }
+        #timerDisplay { font-variant-numeric: tabular-nums; min-width: 70px; text-align: center; }
+        .progress-track { flex: 1; height: 8px; background: rgba(255,255,255,0.3); border-radius: 4px; overflow: hidden; max-width: 200px; }
+        .progress-fill { height: 100%; background: white; border-radius: 4px; transition: width 1s linear; width: 100%; }
+        .instructions {
+            background: var(--card); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;
+            border-left: 4px solid var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            font-size: 0.95rem; color: var(--muted);
+        }
+        .instructions strong { color: var(--text); }
+        .quiz-area {
+            background: var(--card); border-radius: 16px; padding: 24px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.06); margin-bottom: 24px;
+        }
+        .question {
+            margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border);
+        }
+        .question:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .question.correct { background: rgba(16, 185, 129, 0.06); border-radius: 10px; padding: 14px; margin-left: -8px; margin-right: -8px; border-bottom-color: transparent; }
+        .question.incorrect { background: rgba(239, 68, 68, 0.06); border-radius: 10px; padding: 14px; margin-left: -8px; margin-right: -8px; border-bottom-color: transparent; }
+        .q-number {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 28px; height: 28px; background: var(--primary); color: white;
+            border-radius: 50%; font-size: 0.85rem; font-weight: 700; margin-right: 10px; flex-shrink: 0;
+        }
+        .q-content { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+        .definition { color: #64748b; font-size: 0.9rem; font-style: italic; }
+        .gap-sentence {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+            font-size: 1.05rem; line-height: 1.6;
+        }
+        .gap-input {
+            width: 90px; padding: 6px 8px; border: 2px solid var(--border);
+            border-radius: 6px; font-size: 1rem; font-family: inherit;
+            text-align: center; background: #f8fafc;
+        }
+        .gap-input.wide { width: 120px; }
+        .gap-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); background: white; }
+        .gap-input.correct-input { border-color: var(--success); background: #ecfdf5; }
+        .gap-input.incorrect-input { border-color: var(--error); background: #fef2f2; }
+        .gap-input:disabled { opacity: 0.9; cursor: default; }
+        .feedback { margin-top: 10px; font-size: 0.9rem; display: none; padding: 8px 12px; border-radius: 8px; margin-left: 38px; }
+        .feedback.show { display: block; }
+        .feedback.correct-fb { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .feedback.incorrect-fb { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+        .correct-answer { font-weight: 600; color: #047857; }
+        .btn-row { display: flex; justify-content: center; margin-top: 8px; }
+        .btn-check {
+            padding: 14px 32px; font-size: 1.05rem; font-weight: 600; border: none; border-radius: 12px;
+            cursor: pointer; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white;
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35); font-family: inherit;
+        }
+        .btn-check:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(79, 70, 229, 0.45); transform: translateY(-1px); }
+        .btn-check:disabled { background: #94a3b8; cursor: not-allowed; box-shadow: none; }
+        .overlay {
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center; z-index: 1000;
+            opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; padding: 20px;
+        }
+        .overlay.show { opacity: 1; visibility: visible; }
+        .popup {
+            background: white; border-radius: 20px; padding: 32px 28px; max-width: 440px; width: 100%;
+            text-align: center; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+            transform: scale(0.9) translateY(20px); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .overlay.show .popup { transform: scale(1) translateY(0); }
+        .popup-emoji { font-size: 3.5rem; margin-bottom: 12px; }
+        .popup-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 8px; }
+        .popup-score { font-size: 1.15rem; color: var(--muted); margin-bottom: 6px; }
+        .popup-score strong { color: var(--primary); font-size: 1.4rem; }
+        .score-scale-bar { display: flex; justify-content: space-between; gap: 2px; margin: 14px 0 8px; flex-wrap: wrap; }
+        .score-scale-bar .tick {
+            flex: 1; min-width: 18px; text-align: center; font-size: 0.68rem; font-weight: 600;
+            color: #94a3b8; padding: 4px 0; border-radius: 4px; background: #f1f5f9;
+        }
+        .score-scale-bar .tick.active {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; transform: scale(1.08);
+        }
+        .popup-message { font-size: 1.1rem; margin: 16px 0 20px; font-weight: 500; }
+        .popup-scale { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 22px; font-size: 0.75rem; }
+        .scale-item { padding: 3px 7px; border-radius: 20px; background: #f1f5f9; color: var(--muted); opacity: 0.6; }
+        .scale-item.active { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; opacity: 1; font-weight: 600; }
+        .btn-close {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; padding: 12px 36px;
+            border-radius: 12px; font-weight: 600; border: none; cursor: pointer; font-size: 1rem;
+        }
+        .score-summary { text-align: center; padding: 16px; background: #f8fafc; border-radius: 12px; margin-bottom: 20px; display: none; font-size: 1.1rem; }
+        .score-summary.show { display: block; }
+        footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 16px; }
+        @media (max-width: 600px) {
+            h1 { font-size: 1.4rem; }
+            .gap-input { width: 70px; }
+            .gap-input.wide { width: 100px; }
+            .timer-bar { flex-direction: column; gap: 8px; }
+            .progress-track { max-width: 100%; width: 100%; }
+            .feedback { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Getting away with it (3)</h1>
+            <div class="timer-bar" id="timerBar">
+                <span>⏱</span>
+                <span id="timerDisplay">07:00</span>
+                <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+            </div>
+        </header>
+        <div class="instructions">
+            <strong>Instructions:</strong> Fill in the missing words in the phrases. Multiple gaps appear when needed.
+        </div>
+        <div class="score-summary" id="scoreSummary"></div>
+        <div class="quiz-area" id="quizArea"></div>
+        <div class="btn-row">
+            <button class="btn-check" id="checkBtn" onclick="checkAnswers()">Check Answers</button>
+        </div>
+        <footer>Questions are reshuffled on every page load · Timer does not reset after results</footer>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <div class="popup">
+            <div class="popup-emoji" id="popupEmoji">🏆</div>
+            <div class="popup-title" id="popupTitle">Results</div>
+            <div class="popup-score">Score: <strong id="scoreValue">0</strong> / 28</div>
+            <div class="score-scale-bar" id="scoreScaleBar"></div>
+            <div class="popup-message" id="popupMessage">Great job!</div>
+            <div class="popup-scale" id="popupScale"></div>
+            <button class="btn-close" onclick="closePopup()">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // Each question: definition, parts (array of strings or gap objects), accepted answers for each gap, display phrase
+        const questions = [
+            {
+                id: 1,
+                definition: "to deceive someone",
+                parts: ["to ", {gap: 0, wide: false}, ""],
+                accepted: [["con"]],
+                display: "to con"
+            },
+            {
+                id: 2,
+                definition: "extremely shameful",
+                parts: [{gap: 0, wide: true}],
+                accepted: [["disgraceful"]],
+                display: "disgraceful"
+            },
+            {
+                id: 3,
+                definition: "cruel and without pity",
+                parts: [{gap: 0, wide: false}],
+                accepted: [["ruthless"]],
+                display: "ruthless"
+            },
+            {
+                id: 4,
+                definition: "to feel proud and unashamed",
+                parts: ["to ", {gap: 0, wide: false}, " your head ", {gap: 1, wide: false}],
+                accepted: [["hold"], ["up"]],
+                display: "to hold your head up"
+            },
+            {
+                id: 5,
+                definition: "not socially acceptable",
+                parts: ["not the ", {gap: 0, wide: false}, " ", {gap: 1, wide: false}],
+                accepted: [["done"], ["thing"]],
+                display: "not the done thing"
+            },
+            {
+                id: 6,
+                definition: "to do anything to win",
+                parts: ["to ", {gap: 0, wide: false}, " at ", {gap: 1, wide: false}, " ", {gap: 2, wide: false}],
+                accepted: [["win"], ["all"], ["costs"]],
+                display: "to win at all costs"
+            },
+            {
+                id: 7,
+                definition: "to succeed or win",
+                parts: ["to ", {gap: 0, wide: false}, " out ", {gap: 1, wide: false}, " ", {gap: 2, wide: false}],
+                accepted: [["come"], ["on"], ["top"]],
+                display: "to come out on top"
+            },
+            {
+                id: 8,
+                definition: "to escape punishment for something",
+                parts: ["to ", {gap: 0, wide: false}, " ", {gap: 1, wide: false}, " ", {gap: 2, wide: false}, " it"],
+                accepted: [["get"], ["away"], ["with"]],
+                display: "to get away with it"
+            },
+            {
+                id: 9,
+                definition: "to act honestly and follow the rules",
+                parts: ["to ", {gap: 0, wide: false}, " ", {gap: 1, wide: false}],
+                accepted: [["play"], ["fair"]],
+                display: "to play fair"
+            },
+            {
+                id: 10,
+                definition: "to be caught doing something wrong",
+                parts: ["to be ", {gap: 0, wide: false}, " ", {gap: 1, wide: true}],
+                accepted: [["caught"], ["red-handed"]],
+                display: "to be caught red-handed"
+            },
+            {
+                id: 11,
+                definition: "to reveal something unintentionally",
+                parts: ["to ", {gap: 0, wide: false}, " someone or something ", {gap: 1, wide: false}],
+                accepted: [["give"], ["away"]],
+                display: "to give someone or something away"
+            },
+            {
+                id: 12,
+                definition: "to gain an advantage over someone",
+                parts: ["to get the ", {gap: 0, wide: false}, " ", {gap: 1, wide: false}],
+                accepted: [["upper"], ["hand"]],
+                display: "to get the upper hand"
+            },
+            {
+                id: 13,
+                definition: "to allow someone to start earlier or with an advantage",
+                parts: ["to give a ", {gap: 0, wide: false}, " ", {gap: 1, wide: false}],
+                accepted: [["head"], ["start"]],
+                display: "to give a head start"
+            },
+            {
+                id: 14,
+                definition: "to be deceived by a trick",
+                parts: ["to ", {gap: 0, wide: false}, " for a ", {gap: 1, wide: false}],
+                accepted: [["fall"], ["trick"]],
+                display: "to fall for a trick"
+            },
+            {
+                id: 15,
+                definition: "to be disapproved of",
+                parts: ["to be ", {gap: 0, wide: false}, " ", {gap: 1, wide: false}],
+                accepted: [["frowned"], ["upon"]],
+                display: "to be frowned upon"
+            },
+            {
+                id: 16,
+                definition: "to deliberately lose a game",
+                parts: ["to ", {gap: 0, wide: false}, " a ", {gap: 1, wide: false}],
+                accepted: [["throw"], ["game"]],
+                display: "to throw a game"
+            },
+            {
+                id: 17,
+                definition: "to win very easily",
+                parts: ["to win ", {gap: 0, wide: false}, " ", {gap: 1, wide: false}],
+                accepted: [["hands"], ["down"]],
+                display: "to win hands down"
+            },
+            {
+                id: 18,
+                definition: "to accept the consequences of your actions",
+                parts: ["to ", {gap: 0, wide: false}, " the ", {gap: 1, wide: false}],
+                accepted: [["face"], ["music"]],
+                display: "to face the music"
+            },
+            {
+                id: 19,
+                definition: "to be revealed as dishonest or guilty",
+                parts: ["to be ", {gap: 0, wide: false}],
+                accepted: [["exposed"]],
+                display: "to be exposed"
+            },
+            {
+                id: 20,
+                definition: "to follow rules",
+                parts: ["to ", {gap: 0, wide: false}, " by rules"],
+                accepted: [["abide"]],
+                display: "to abide by rules"
+            },
+            {
+                id: 21,
+                definition: "something that causes shame or damages someone's reputation",
+                parts: [{gap: 0, wide: true}],
+                accepted: [["disgrace"]],
+                display: "disgrace"
+            },
+            {
+                id: 22,
+                definition: "the quality of being honest and having strong moral principles",
+                parts: [{gap: 0, wide: true}],
+                accepted: [["integrity"]],
+                display: "integrity"
+            },
+            {
+                id: 23,
+                definition: "to be forcibly removed or expelled from",
+                parts: ["to be ", {gap: 0, wide: false}, " from"],
+                accepted: [["booted"]],
+                display: "to be booted from"
+            },
+            {
+                id: 24,
+                definition: "someone who acts dishonestly to gain an advantage",
+                parts: ["a ", {gap: 0, wide: false}],
+                accepted: [["cheat"]],
+                display: "a cheat"
+            },
+            {
+                id: 25,
+                definition: "to suspect that something is wrong or dishonest",
+                parts: ["to ", {gap: 0, wide: false}, " a ", {gap: 1, wide: false}],
+                accepted: [["smell"], ["rat"]],
+                display: "to smell a rat"
+            },
+            {
+                id: 26,
+                definition: "to take something, often by force or authority",
+                parts: ["to ", {gap: 0, wide: false}, " something"],
+                accepted: [["seize"]],
+                display: "to seize something"
+            },
+            {
+                id: 27,
+                definition: "to be ignored or not listened to",
+                parts: ["to ", {gap: 0, wide: false}, " on ", {gap: 1, wide: false}, " ", {gap: 2, wide: false}],
+                accepted: [["fall"], ["deaf"], ["ears"]],
+                display: "to fall on deaf ears"
+            },
+            {
+                id: 28,
+                definition: "to make someone feel ashamed or damage their reputation",
+                parts: ["to ", {gap: 0, wide: false}, " ", {gap: 1, wide: false}, " on someone"],
+                accepted: [["bring"], ["shame"]],
+                display: "to bring shame on someone"
+            }
+        ];
+
+        const scaleMessages = [
+            { emoji: "😬", msg: "More work needed!" }, { emoji: "📖", msg: "Keep practising!" },
+            { emoji: "🌱", msg: "Every little step counts!" }, { emoji: "🐾", msg: "Keep moving forward!" },
+            { emoji: "🔍", msg: "Focus on the basics!" }, { emoji: "💪", msg: "Don't give up!" },
+            { emoji: "🛠️", msg: "You're building your skills!" }, { emoji: "🌤️", msg: "A promising start!" },
+            { emoji: "👍", msg: "Not bad!" }, { emoji: "🧠", msg: "You're getting the hang of it!" },
+            { emoji: "👏", msg: "Good effort!" }, { emoji: "🎨", msg: "Nice work!" },
+            { emoji: "📈", msg: "You're making progress!" }, { emoji: "🌟", msg: "Very good!" },
+            { emoji: "🚀", msg: "Great job!" }, { emoji: "🎯", msg: "Impressive work!" },
+            { emoji: "🥳", msg: "Excellent effort!" }, { emoji: "🔥", msg: "Fantastic!" },
+            { emoji: "💎", msg: "Outstanding!" }, { emoji: "🥇", msg: "Nearly perfect!" },
+            { emoji: "🏆", msg: "Absolutely nailed it!" }
+        ];
+
+        function getFeedback(score, total) {
+            const p = score / total;
+            if (score === 0) return { emoji: "😬", message: "More work needed!" };
+            if (p < 0.2) return { emoji: "📖", message: "Keep practising!" };
+            if (p < 0.3) return { emoji: "🌱", message: "Every little step counts!" };
+            if (p < 0.4) return { emoji: "💪", message: "Don't give up!" };
+            if (p < 0.5) return { emoji: "🛠️", message: "You're building your skills!" };
+            if (p < 0.6) return { emoji: "👍", message: "Not bad!" };
+            if (p < 0.7) return { emoji: "👏", message: "Good effort!" };
+            if (p < 0.8) return { emoji: "🌟", message: "Very good!" };
+            if (p < 0.9) return { emoji: "🚀", message: "Great job!" };
+            if (score === total) return { emoji: "🏆", message: "Absolutely nailed it!" };
+            return { emoji: "🥇", message: "Nearly perfect!" };
+        }
+
+        let shuffledQuestions = [], timeLeft = 7 * 60, timerInterval = null, isChecked = false;
+
+        function normalize(str) {
+            return str.toLowerCase().trim().replace(/\s+/g, ' ').replace(/[’‘]/g, "'").replace(/\./g, '');
+        }
+        function shuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+        function formatTime(s) {
+            return `${Math.floor(s/60).toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`;
+        }
+
+        function renderQuestions() {
+            const area = document.getElementById('quizArea');
+            area.innerHTML = '';
+            shuffledQuestions.forEach((q, i) => {
+                const div = document.createElement('div');
+                div.className = 'question';
+                div.id = `q-${q.id}`;
+
+                let sentenceHTML = '';
+                q.parts.forEach(part => {
+                    if (typeof part === 'string') {
+                        sentenceHTML += `<span>${part}</span>`;
+                    } else {
+                        const wideClass = part.wide ? ' wide' : '';
+                        sentenceHTML += `<input type="text" class="gap-input${wideClass}" id="input-${q.id}-${part.gap}" 
+                            autocomplete="off" spellcheck="false" ${isChecked ? 'disabled' : ''}>`;
+                    }
+                });
+
+                div.innerHTML = `
+                    <div style="display:flex; align-items:flex-start; gap:10px;">
+                        <span class="q-number">${i+1}</span>
+                        <div class="q-content">
+                            <div class="definition">${q.definition}</div>
+                            <div class="gap-sentence">${sentenceHTML}</div>
+                        </div>
+                    </div>
+                    <div class="feedback" id="feedback-${q.id}"></div>`;
+                area.appendChild(div);
+            });
+        }
+
+        function startTimer() {
+            const display = document.getElementById('timerDisplay');
+            const fill = document.getElementById('progressFill');
+            const bar = document.getElementById('timerBar');
+            const total = 7 * 60;
+            timerInterval = setInterval(() => {
+                if (isChecked) { clearInterval(timerInterval); return; }
+                timeLeft--;
+                display.textContent = formatTime(timeLeft);
+                fill.style.width = `${(timeLeft/total)*100}%`;
+                if (timeLeft <= 60) bar.classList.add('warning');
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    bar.classList.remove('warning'); bar.classList.add('expired');
+                    display.textContent = '00:00'; fill.style.width = '0%';
+                    checkAnswers(true);
+                }
+            }, 1000);
+        }
+
+        function checkAnswers(fromTimer = false) {
+            if (isChecked) return;
+            isChecked = true;
+            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+            document.getElementById('timerBar').classList.add('expired');
+            let correct = 0;
+            const total = shuffledQuestions.length;
+
+            shuffledQuestions.forEach(q => {
+                const feedback = document.getElementById(`feedback-${q.id}`);
+                const qDiv = document.getElementById(`q-${q.id}`);
+                let allCorrect = true;
+                const userParts = [];
+
+                q.accepted.forEach((acceptedList, gapIdx) => {
+                    const input = document.getElementById(`input-${q.id}-${gapIdx}`);
+                    input.disabled = true;
+                    const userVal = normalize(input.value);
+                    userParts.push(input.value.trim() || '___');
+                    const isOk = acceptedList.some(a => normalize(a) === userVal);
+                    if (isOk) {
+                        input.classList.add('correct-input');
+                    } else {
+                        input.classList.add('incorrect-input');
+                        allCorrect = false;
+                    }
+                });
+
+                if (allCorrect) {
+                    correct++;
+                    qDiv.classList.add('correct');
+                    feedback.className = 'feedback show correct-fb';
+                    feedback.innerHTML = '✓ Correct!';
+                } else {
+                    qDiv.classList.add('incorrect');
+                    feedback.className = 'feedback show incorrect-fb';
+                    feedback.innerHTML = `✗ Your answer: ${userParts.join(' ')}<br>Correct: <span class="correct-answer">${q.display}</span>`;
+                }
+            });
+
+            document.getElementById('scoreSummary').classList.add('show');
+            document.getElementById('scoreSummary').innerHTML = `Score: <strong>${correct}</strong> / ${total} correct`;
+            document.getElementById('checkBtn').disabled = true;
+            document.getElementById('checkBtn').textContent = 'Checked';
+            showPopup(correct, total, fromTimer);
+        }
+
+        function showPopup(score, total, fromTimer) {
+            const fb = getFeedback(score, total);
+            document.getElementById('popupEmoji').textContent = fb.emoji;
+            document.getElementById('popupTitle').textContent = fromTimer ? "Time's up!" : "Quiz Complete!";
+            document.getElementById('scoreValue').textContent = score;
+            document.getElementById('popupMessage').textContent = fb.message;
+            const bar = document.getElementById('scoreScaleBar');
+            bar.innerHTML = '';
+            for (let i = 0; i <= total; i++) {
+                const t = document.createElement('div');
+                t.className = 'tick' + (i === score ? ' active' : '');
+                t.textContent = i;
+                bar.appendChild(t);
+            }
+            const scaleEl = document.getElementById('popupScale');
+            scaleEl.innerHTML = '';
+            const idx = Math.min(Math.round((score/total)*(scaleMessages.length-1)), scaleMessages.length-1);
+            scaleMessages.forEach((item, i) => {
+                const s = document.createElement('span');
+                s.className = 'scale-item' + (i === idx ? ' active' : '');
+                s.textContent = item.emoji;
+                s.title = item.msg;
+                scaleEl.appendChild(s);
+            });
+            document.getElementById('overlay').classList.add('show');
+        }
+        function closePopup() { document.getElementById('overlay').classList.remove('show'); }
+
+        function init() {
+            shuffledQuestions = shuffle(questions);
+            renderQuestions();
+            startTimer();
+            document.getElementById('quizArea').addEventListener('keydown', e => {
+                if (e.key === 'Enter' && !isChecked) checkAnswers();
+            });
+        }
+        init();
+    </script>
+</body>
+</html>
