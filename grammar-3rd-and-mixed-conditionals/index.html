@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Third and mixed conditionals</title>
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #3730a3;
+            --success: #10b981;
+            --error: #ef4444;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #e0e7ff 0%, #f0f9ff 50%, #ecfdf5 100%);
+            min-height: 100vh;
+            color: var(--text);
+            line-height: 1.5;
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        header {
+            text-align: center; margin-bottom: 24px; padding: 20px;
+            background: var(--card); border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(79, 70, 229, 0.12);
+        }
+        h1 { font-size: 1.8rem; color: var(--primary-dark); margin-bottom: 8px; }
+        .timer-bar {
+            display: flex; align-items: center; justify-content: center; gap: 16px;
+            margin-top: 16px; padding: 12px 20px;
+            background: linear-gradient(90deg, #4f46e5, #7c3aed);
+            border-radius: 12px; color: white; font-weight: 600; font-size: 1.25rem;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        .timer-bar.warning { background: linear-gradient(90deg, #f59e0b, #ef4444); animation: pulse 1s infinite; }
+        .timer-bar.expired { background: linear-gradient(90deg, #64748b, #475569); animation: none; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.85; } }
+        #timerDisplay { font-variant-numeric: tabular-nums; min-width: 70px; text-align: center; }
+        .progress-track { flex: 1; height: 8px; background: rgba(255,255,255,0.3); border-radius: 4px; overflow: hidden; max-width: 200px; }
+        .progress-fill { height: 100%; background: white; border-radius: 4px; transition: width 1s linear; width: 100%; }
+        .instructions {
+            background: var(--card); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;
+            border-left: 4px solid var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            font-size: 0.95rem; color: var(--muted);
+        }
+        .instructions strong { color: var(--text); }
+        .quiz-area {
+            background: var(--card); border-radius: 16px; padding: 24px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.06); margin-bottom: 24px;
+        }
+        .question {
+            margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid var(--border);
+        }
+        .question:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .question.correct { background: rgba(16, 185, 129, 0.06); border-radius: 10px; padding: 14px; margin-left: -8px; margin-right: -8px; border-bottom-color: transparent; }
+        .question.incorrect { background: rgba(239, 68, 68, 0.06); border-radius: 10px; padding: 14px; margin-left: -8px; margin-right: -8px; border-bottom-color: transparent; }
+        .q-number {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 28px; height: 28px; background: var(--primary); color: white;
+            border-radius: 50%; font-size: 0.85rem; font-weight: 700; margin-right: 10px; flex-shrink: 0;
+        }
+        .sentence {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+            font-size: 1.05rem; line-height: 1.7;
+        }
+        .hint {
+            color: #4338ca; font-size: 0.85rem; font-weight: 500;
+            background: #eef2ff; padding: 1px 6px; border-radius: 4px;
+            white-space: nowrap;
+        }
+        .gap-input {
+            min-width: 130px; max-width: 220px; padding: 6px 10px;
+            border: 2px solid var(--border); border-radius: 6px;
+            font-size: 1rem; font-family: inherit; background: #f8fafc;
+        }
+        .gap-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); background: white; }
+        .gap-input.correct-input { border-color: var(--success); background: #ecfdf5; }
+        .gap-input.incorrect-input { border-color: var(--error); background: #fef2f2; }
+        .gap-input:disabled { opacity: 0.9; cursor: default; }
+        .feedback { margin-top: 10px; font-size: 0.9rem; display: none; padding: 8px 12px; border-radius: 8px; margin-left: 38px; }
+        .feedback.show { display: block; }
+        .feedback.correct-fb { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .feedback.incorrect-fb { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+        .correct-answer { font-weight: 600; color: #047857; }
+        .btn-row { display: flex; justify-content: center; margin-top: 8px; }
+        .btn-check {
+            padding: 14px 32px; font-size: 1.05rem; font-weight: 600; border: none; border-radius: 12px;
+            cursor: pointer; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white;
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35); font-family: inherit;
+        }
+        .btn-check:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(79, 70, 229, 0.45); transform: translateY(-1px); }
+        .btn-check:disabled { background: #94a3b8; cursor: not-allowed; box-shadow: none; }
+        .overlay {
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center; z-index: 1000;
+            opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; padding: 20px;
+        }
+        .overlay.show { opacity: 1; visibility: visible; }
+        .popup {
+            background: white; border-radius: 20px; padding: 32px 28px; max-width: 440px; width: 100%;
+            text-align: center; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+            transform: scale(0.9) translateY(20px); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .overlay.show .popup { transform: scale(1) translateY(0); }
+        .popup-emoji { font-size: 3.5rem; margin-bottom: 12px; }
+        .popup-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 8px; }
+        .popup-score { font-size: 1.15rem; color: var(--muted); margin-bottom: 6px; }
+        .popup-score strong { color: var(--primary); font-size: 1.4rem; }
+        .score-scale-bar { display: flex; justify-content: space-between; gap: 3px; margin: 14px 0 8px; flex-wrap: wrap; }
+        .score-scale-bar .tick {
+            flex: 1; min-width: 20px; text-align: center; font-size: 0.7rem; font-weight: 600;
+            color: #94a3b8; padding: 5px 0; border-radius: 5px; background: #f1f5f9;
+        }
+        .score-scale-bar .tick.active {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; transform: scale(1.08);
+        }
+        .popup-message { font-size: 1.1rem; margin: 16px 0 20px; font-weight: 500; }
+        .popup-scale { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 22px; font-size: 0.75rem; }
+        .scale-item { padding: 3px 7px; border-radius: 20px; background: #f1f5f9; color: var(--muted); opacity: 0.6; }
+        .scale-item.active { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; opacity: 1; font-weight: 600; }
+        .btn-close {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; padding: 12px 36px;
+            border-radius: 12px; font-weight: 600; border: none; cursor: pointer; font-size: 1rem;
+        }
+        .score-summary { text-align: center; padding: 16px; background: #f8fafc; border-radius: 12px; margin-bottom: 20px; display: none; font-size: 1.1rem; }
+        .score-summary.show { display: block; }
+        footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 16px; }
+        @media (max-width: 600px) {
+            h1 { font-size: 1.4rem; }
+            .gap-input { min-width: 100px; }
+            .timer-bar { flex-direction: column; gap: 8px; }
+            .progress-track { max-width: 100%; width: 100%; }
+            .feedback { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Third and mixed conditionals</h1>
+            <div class="timer-bar" id="timerBar">
+                <span>⏱</span>
+                <span id="timerDisplay">05:00</span>
+                <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+            </div>
+        </header>
+        <div class="instructions">
+            <strong>Instructions:</strong> Open the brackets using the correct verb form. Both <em>was/wasn't</em> and <em>were/weren't</em> are accepted after <em>if</em>. Contractions and full forms are accepted.
+        </div>
+        <div class="score-summary" id="scoreSummary"></div>
+        <div class="quiz-area" id="quizArea"></div>
+        <div class="btn-row">
+            <button class="btn-check" id="checkBtn" onclick="checkAnswers()">Check Answers</button>
+        </div>
+        <footer>Questions are reshuffled on every page load · Timer does not reset after results</footer>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <div class="popup">
+            <div class="popup-emoji" id="popupEmoji">🏆</div>
+            <div class="popup-title" id="popupTitle">Results</div>
+            <div class="popup-score">Score: <strong id="scoreValue">0</strong> / 10</div>
+            <div class="score-scale-bar" id="scoreScaleBar"></div>
+            <div class="popup-message" id="popupMessage">Great job!</div>
+            <div class="popup-scale" id="popupScale"></div>
+            <button class="btn-close" onclick="closePopup()">Close</button>
+        </div>
+    </div>
+
+    <script>
+        /*
+          Each question has:
+          - parts: mix of strings and gap objects {gap: index, hint: "(verb)", accepted: [...], wide?: bool}
+          - display: full correct sentence for feedback
+        */
+        const questions = [
+            {
+                id: 1,
+                parts: [
+                    "If Barbie ",
+                    { gap: 0, hint: "(take)", accepted: ["had taken"] },
+                    " the earlier train, she ",
+                    { gap: 1, hint: "(arrive)", accepted: ["would have arrived", "would've arrived"] },
+                    " before the meeting started."
+                ],
+                display: "If Barbie had taken the earlier train, she would have arrived before the meeting started."
+            },
+            {
+                id: 2,
+                parts: [
+                    "Tony Stark ",
+                    { gap: 0, hint: "(design)", accepted: ["would design", "would be designing", "'d design", "would've designed"] },
+                    " bridges today if he ",
+                    { gap: 1, hint: "(study)", accepted: ["had studied"] },
+                    " engineering."
+                ],
+                display: "Tony Stark would design / would be designing bridges today if he had studied engineering."
+            },
+            {
+                id: 3,
+                parts: [
+                    "But for his brother's help, Pavel Durov ",
+                    { gap: 0, hint: "(fail)", accepted: ["would have failed", "would've failed"] },
+                    " the final exam."
+                ],
+                display: "But for his brother's help, Pavel Durov would have failed the final exam."
+            },
+            {
+                id: 4,
+                parts: [
+                    "If Ed Sheeran ",
+                    { gap: 0, hint: "(not / live)", accepted: ["didn't live", "did not live", "hadn't lived", "had not lived"] },
+                    " so far from the station, he ",
+                    { gap: 1, hint: "(catch)", accepted: ["would have caught", "would've caught"] },
+                    " the early train this morning."
+                ],
+                display: "If Ed Sheeran didn't live / hadn't lived so far from the station, he would have caught the early train this morning."
+            },
+            {
+                id: 5,
+                parts: [
+                    "If Eminem ",
+                    { gap: 0, hint: "(know)", accepted: ["had known"] },
+                    " about the roadworks, he ",
+                    { gap: 1, hint: "(leave)", accepted: ["would have left", "would've left"] },
+                    " the house an hour earlier."
+                ],
+                display: "If Eminem had known about the roadworks, he would have left the house an hour earlier."
+            },
+            {
+                id: 6,
+                parts: [
+                    "Mona Lisa ",
+                    { gap: 0, hint: "(not / depend)", accepted: ["wouldn't depend", "would not depend", "wouldn't be depending", "would not be depending"] },
+                    " on public transport now if she ",
+                    { gap: 1, hint: "(learn)", accepted: ["had learned", "had learnt"] },
+                    " to drive as a teenager."
+                ],
+                display: "Mona Lisa wouldn't depend on public transport now if she had learned / learnt to drive as a teenager."
+            },
+            {
+                id: 7,
+                parts: [
+                    "If Hermione ",
+                    { gap: 0, hint: "(not / be)", accepted: ["hadn't been", "had not been", "weren't", "were not", "wasn't", "was not"] },
+                    " so shy, she ",
+                    { gap: 1, hint: "(introduce)", accepted: ["would have introduced", "would've introduced", "would introduce"] },
+                    " herself to the director at the party."
+                ],
+                display: "If Hermione hadn't been / weren't so shy, she would have introduced herself to the director at the party."
+            },
+            {
+                id: 8,
+                parts: [
+                    "But for her quick reaction, Benedict Cumberbatch ",
+                    { gap: 0, hint: "(be)", accepted: ["would have been", "would've been"] },
+                    " seriously injured in the accident."
+                ],
+                display: "But for her quick reaction, Benedict Cumberbatch would have been seriously injured in the accident."
+            },
+            {
+                id: 9,
+                parts: [
+                    "If Amy Winehouse ",
+                    { gap: 0, hint: "(not / forget)", accepted: ["hadn't forgotten", "had not forgotten"] },
+                    " her passport, she ",
+                    { gap: 1, hint: "(catch)", accepted: ["would have caught", "would've caught"] },
+                    " the flight to Lisbon."
+                ],
+                display: "If Amy Winehouse hadn't forgotten her passport, she would have caught the flight to Lisbon."
+            },
+            {
+                id: 10,
+                parts: [
+                    "Angelina Jolie ",
+                    { gap: 0, hint: "(not / quit)", accepted: ["wouldn't have quit", "would not have quit", "wouldn't've quit"] },
+                    " the course after only two weeks if she ",
+                    { gap: 1, hint: "(be)", accepted: ["had been", "were", "was"] },
+                    " more patient."
+                ],
+                display: "Angelina Jolie wouldn't have quit the course after only two weeks if she had been / were more patient."
+            }
+        ];
+
+        const scaleMessages = [
+            { emoji: "😬", msg: "More work needed!" }, { emoji: "📖", msg: "Keep practising!" },
+            { emoji: "🌱", msg: "Every little step counts!" }, { emoji: "🐾", msg: "Keep moving forward!" },
+            { emoji: "🔍", msg: "Focus on the basics!" }, { emoji: "💪", msg: "Don't give up!" },
+            { emoji: "🛠️", msg: "You're building your skills!" }, { emoji: "🌤️", msg: "A promising start!" },
+            { emoji: "👍", msg: "Not bad!" }, { emoji: "🧠", msg: "You're getting the hang of it!" },
+            { emoji: "👏", msg: "Good effort!" }, { emoji: "🎨", msg: "Nice work!" },
+            { emoji: "📈", msg: "You're making progress!" }, { emoji: "🌟", msg: "Very good!" },
+            { emoji: "🚀", msg: "Great job!" }, { emoji: "🎯", msg: "Impressive work!" },
+            { emoji: "🥳", msg: "Excellent effort!" }, { emoji: "🔥", msg: "Fantastic!" },
+            { emoji: "💎", msg: "Outstanding!" }, { emoji: "🥇", msg: "Nearly perfect!" },
+            { emoji: "🏆", msg: "Absolutely nailed it!" }
+        ];
+
+        function getFeedback(score, total) {
+            const p = score / total;
+            if (score === 0) return { emoji: "😬", message: "More work needed!" };
+            if (p < 0.3) return { emoji: "📖", message: "Keep practising!" };
+            if (p < 0.5) return { emoji: "💪", message: "Don't give up!" };
+            if (p < 0.7) return { emoji: "👍", message: "Not bad!" };
+            if (p < 0.9) return { emoji: "🌟", message: "Very good!" };
+            if (score === total) return { emoji: "🏆", message: "Absolutely nailed it!" };
+            return { emoji: "🚀", message: "Great job!" };
+        }
+
+        let shuffledQuestions = [], timeLeft = 5 * 60, timerInterval = null, isChecked = false;
+
+        function normalize(str) {
+            return str.toLowerCase().trim().replace(/\s+/g, ' ').replace(/[’‘]/g, "'").replace(/\./g, '');
+        }
+        function shuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+        function formatTime(s) {
+            return `${Math.floor(s/60).toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`;
+        }
+
+        function renderQuestions() {
+            const area = document.getElementById('quizArea');
+            area.innerHTML = '';
+            shuffledQuestions.forEach((q, i) => {
+                const div = document.createElement('div');
+                div.className = 'question';
+                div.id = `q-${q.id}`;
+
+                let html = `<div style="display:flex;align-items:flex-start;gap:8px;">
+                    <span class="q-number">${i+1}</span>
+                    <div class="sentence">`;
+
+                q.parts.forEach(part => {
+                    if (typeof part === 'string') {
+                        html += `<span>${part}</span>`;
+                    } else {
+                        html += `<span class="hint">${part.hint}</span>
+                                 <input type="text" class="gap-input" id="input-${q.id}-${part.gap}"
+                                    placeholder="..." autocomplete="off" spellcheck="false"
+                                    ${isChecked ? 'disabled' : ''}>`;
+                    }
+                });
+
+                html += `</div></div>
+                    <div class="feedback" id="feedback-${q.id}"></div>`;
+                div.innerHTML = html;
+                area.appendChild(div);
+            });
+        }
+
+        function startTimer() {
+            const display = document.getElementById('timerDisplay');
+            const fill = document.getElementById('progressFill');
+            const bar = document.getElementById('timerBar');
+            const total = 5 * 60;
+            timerInterval = setInterval(() => {
+                if (isChecked) { clearInterval(timerInterval); return; }
+                timeLeft--;
+                display.textContent = formatTime(timeLeft);
+                fill.style.width = `${(timeLeft/total)*100}%`;
+                if (timeLeft <= 60) bar.classList.add('warning');
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    bar.classList.remove('warning'); bar.classList.add('expired');
+                    display.textContent = '00:00'; fill.style.width = '0%';
+                    checkAnswers(true);
+                }
+            }, 1000);
+        }
+
+        function checkAnswers(fromTimer = false) {
+            if (isChecked) return;
+            isChecked = true;
+            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+            document.getElementById('timerBar').classList.add('expired');
+
+            let correctCount = 0;
+            const total = shuffledQuestions.length;
+
+            shuffledQuestions.forEach(q => {
+                const feedback = document.getElementById(`feedback-${q.id}`);
+                const qDiv = document.getElementById(`q-${q.id}`);
+                let allCorrect = true;
+                const userAnswers = [];
+
+                q.parts.forEach(part => {
+                    if (typeof part !== 'string') {
+                        const input = document.getElementById(`input-${q.id}-${part.gap}`);
+                        input.disabled = true;
+                        const val = normalize(input.value);
+                        userAnswers.push(input.value.trim() || '___');
+                        const ok = part.accepted.some(a => normalize(a) === val);
+                        if (ok) {
+                            input.classList.add('correct-input');
+                        } else {
+                            input.classList.add('incorrect-input');
+                            allCorrect = false;
+                        }
+                    }
+                });
+
+                if (allCorrect) {
+                    correctCount++;
+                    qDiv.classList.add('correct');
+                    feedback.className = 'feedback show correct-fb';
+                    feedback.innerHTML = '✓ Correct!';
+                } else {
+                    qDiv.classList.add('incorrect');
+                    feedback.className = 'feedback show incorrect-fb';
+                    feedback.innerHTML = `✗ Your answer: ${userAnswers.join(' / ')}<br>Correct: <span class="correct-answer">${q.display}</span>`;
+                }
+            });
+
+            document.getElementById('scoreSummary').classList.add('show');
+            document.getElementById('scoreSummary').innerHTML = `Score: <strong>${correctCount}</strong> / ${total} correct`;
+            document.getElementById('checkBtn').disabled = true;
+            document.getElementById('checkBtn').textContent = 'Checked';
+            showPopup(correctCount, total, fromTimer);
+        }
+
+        function showPopup(score, total, fromTimer) {
+            const fb = getFeedback(score, total);
+            document.getElementById('popupEmoji').textContent = fb.emoji;
+            document.getElementById('popupTitle').textContent = fromTimer ? "Time's up!" : "Quiz Complete!";
+            document.getElementById('scoreValue').textContent = score;
+            document.getElementById('popupMessage').textContent = fb.message;
+
+            const bar = document.getElementById('scoreScaleBar');
+            bar.innerHTML = '';
+            for (let i = 0; i <= total; i++) {
+                const t = document.createElement('div');
+                t.className = 'tick' + (i === score ? ' active' : '');
+                t.textContent = i;
+                bar.appendChild(t);
+            }
+
+            const scaleEl = document.getElementById('popupScale');
+            scaleEl.innerHTML = '';
+            const idx = Math.min(Math.round((score/total)*(scaleMessages.length-1)), scaleMessages.length-1);
+            scaleMessages.forEach((item, i) => {
+                const s = document.createElement('span');
+                s.className = 'scale-item' + (i === idx ? ' active' : '');
+                s.textContent = item.emoji;
+                s.title = item.msg;
+                scaleEl.appendChild(s);
+            });
+
+            document.getElementById('overlay').classList.add('show');
+        }
+        function closePopup() { document.getElementById('overlay').classList.remove('show'); }
+
+        function init() {
+            shuffledQuestions = shuffle(questions);
+            renderQuestions();
+            startTimer();
+            document.getElementById('quizArea').addEventListener('keydown', e => {
+                if (e.key === 'Enter' && !isChecked) checkAnswers();
+            });
+        }
+        init();
+    </script>
+</body>
+</html>
